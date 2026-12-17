@@ -67,6 +67,9 @@ flowchart LR
 
   Core -- "auth requests" --> Auth
   Core -- "REST requests with user JWT" --> Rest
+
+<img width="1672" height="941" alt="Trello Clone Full-Stack Architecture" src="https://github.com/user-attachments/assets/2f0b4cde-1c67-46e5-b574-5251f2238cf1" />
+
 ```
 
 | Boundary | Technology | Responsibility |
