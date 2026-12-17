@@ -1,0 +1,14 @@
+{
+  "name": "trello-clone",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A simplified Trello clone built with Feature-Sliced Design, React, and Supabase.",
+  "packageManager": "pnpm@12.5.1",
+  "scripts": {
+    "dev": "pnpm --filter @trello-clone/web dev",
+    "build": "pnpm --filter @trello-clone/web build",
+    "preview": "pnpm --filter @trello-clone/web preview",
+    "lint": "pnpm --filter @trello-clone/web lint",
+    "typecheck": "pnpm --filter @trello-clone/web typecheck"
+  }
+}

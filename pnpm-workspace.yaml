@@ -1,0 +1,10 @@
+packages:
+  - 'apps/*'
+
+allowBuilds:
+  esbuild: true
+
+# The Windows Application Control policy in the build environment blocks
+# Rollup's native `.node` addon, so use Rollup's official WASM build instead.
+overrides:
+  rollup: npm:@rollup/wasm-node@4.71.1

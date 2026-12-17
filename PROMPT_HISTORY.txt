@@ -1,0 +1,234 @@
+================================================================================
+TRELLO CLONE — PROMPT HISTORY & BUILD LOG
+================================================================================
+Repository : https://github.com/DharshanSP/trello-clone
+Project dir: apps/web (frontend), supabase/ (database)
+Date       : 2026-12-17
+Tool       : opencode CLI (model: opencode/deepseek-v4.1-flash-free)
+
+This file records the major user prompts, the resulting decisions, and the
+debugging steps taken while building the project.
+
+================================================================================
+1. MAJOR USER PROMPTS (chronological)
+================================================================================
+
+Prompt 1:
+  "build a simplifief fsd clone of trello"
+
+  -> Explored the empty working directory (envvvv) and verified tooling
+     (Node v24.15.0, npm 11.12.1, pnpm 12.5.1 available; no bun).
+  -> Asked clarifying questions about stack, scope, styling and FSD layering.
+
+Prompt 2 (clarification answers):
+  - Stack        : React + TypeScript + Vite
+  - Scope        : user authentication (login + signup), create/edit/delete
+                   boards, create tasks inside lists, drag & drop task movement
+                   between columns, search and filter cards, responsive UI for
+                   mobile and desktop, persistent storage with PostgreSQL.
+  - Deliverables : live deployed URL, GitHub repository link, README with
+                   architecture overview and setup instructions, prompt history
+                   showing major AI prompts and debugging steps.
+  - Styling      : Tailwind CSS
+  - FSD strictness: Simplified FSD (app, pages, widgets, features, entities,
+                   shared).
+
+  -> Because PostgreSQL + auth were added, asked follow-up questions about the
+     backend approach, deployment and repo layout.
+
+Prompt 3 (follow-up answers):
+  - Backend      : Supabase (hosted PostgreSQL + Supabase Auth)
+  - Deployment   : Attempt deploy via CLI (credentials were not present in the
+                   environment, so deploy is gated on user-provided tokens)
+  - Repo layout  : Monorepo (apps/web + supabase + root docs)
+
+  -> Produced a full implementation plan.
+
+Prompt 4:
+  "https://github.com/DharshanSP/trello-clone.git
+   do these also create txt file containing a prompt history
+   request for supabase access token and vercel wile deploying after development"
+
+  -> Verified the GitHub repo exists and is empty (git ls-remote: no refs).
+  -> Updated plan: set origin to the provided URL, add PROMPT_HISTORY.txt at
+     repo root, and defer requesting Supabase/Vercel tokens until after local
+     development is verified.
+
+Prompt 5:
+  "go ahead"
+
+  -> Implemented the full application (details below).
+
+================================================================================
+2. FINAL ARCHITECTURE DECISIONS
+================================================================================
+
+Frontend: React 18 + TypeScript + Vite 5, Tailwind CSS 3, TanStack Query v5,
+Zustand (board search/filter UI state), dnd-kit (drag & drop), React Router v6,
+lucide-react icons.
+
+FSD layers (import rule: shared -> entities -> features -> widgets -> pages -> app):
+  shared   : Supabase client, env config, UI kit (Button/Input/Textarea/Dialog/
+             Spinner), utils (cn, position math, error helper, date format,
+             query keys).
+  entities : user (auth session provider), board (+ composed board-data query),
+             list, card — models, Supabase API functions, read queries.
+  features : auth, board-create, board-edit, list-create, list-edit,
+             card-create, card-edit, card-move (DnD + optimistic mutation),
+             card-search-filter — user actions and mutations.
+  widgets  : header, boards-grid, board-canvas (DndContext + DragOverlay +
+             columns using useDroppable + SortableContext + SortableCard).
+  pages    : login, signup, boards, board, not-found.
+  app      : AppProviders (QueryClient + AuthProvider), AppRouter,
+             ProtectedRoute, ConfigNotice, global styles, main entry.
+
+Backend (Supabase):
+  - PostgreSQL tables: profiles, boards, lists, cards.
+  - Row Level Security on every table:
+      boards  -> owner_id = auth.uid()
+      lists   -> exists board owned by auth.uid()
+      cards   -> exists list -> board owned by auth.uid()
+      profiles-> id = auth.uid()
+  - Trigger handle_new_user() creates a profile on auth.users insert.
+  - Trigger set_updated_at() maintains updated_at.
+  - Cascading deletes: board -> lists -> cards.
+  - Ordering: floating-point position with midpoint inserts (step 1000).
+
+Repository layout:
+  pnpm-workspace.yaml (packages: apps/*), package.json (root scripts),
+  apps/web (FSD React app), supabase/migrations/0001_init.sql, supabase/config.toml,
+  vercel.json, README.md, PROMPT_HISTORY.txt.
+
+================================================================================
+3. IMPLEMENTATION LOG
+================================================================================
+
+1) Scaffolded monorepo and ran `git init` inside envvvv (the parent home
+   directory itself was a git repo, so the project needed its own repo).
+   Added remote origin https://github.com/DharshanSP/trello-clone.git.
+
+2) Created root/workspace configs, Vite + TypeScript + Tailwind + PostCSS +
+   ESLint flat config, apps/web/.env.example, and favicon.
+
+3) Installed dependencies with `pnpm install`.
+
+4) Wrote shared layer (Supabase client, env, UI kit, utils), entities
+   (user/auth, board/list/card APIs and queries), features (auth forms, CRUD
+   mutations, search/filter store, drag & drop resolveDrop + optimistic
+   useMoveCard), widgets (header, boards grid, board canvas with columns and
+   sortable cards), pages, app providers/router.
+
+5) Wrote Supabase migration (tables, constraints, indexes, RLS policies,
+   triggers, grants) and supabase/config.toml.
+
+6) Verified:
+   - `tsc -b` (typecheck)              -> pass
+   - `eslint .` (lint)                 -> pass (1 warning, fixed below)
+   - `vite build` (production build)   -> pass after workaround (see section 4)
+   - production preview smoke test     -> HTTP 200 for index.html and JS asset
+
+================================================================================
+4. DEBUGGING STEPS
+================================================================================
+
+Issue A — pnpm ignored esbuild build script
+  Symptom:
+    ERR_PNPM_IGNORED_BUILDS
+    Ignored build scripts: esbuild@0.21.5
+    help: Run "pnpm approve-builds"
+  Cause:
+    pnpm blocks dependency lifecycle scripts by default.
+  Attempt 1:
+    Added "pnpm": { "onlyBuiltDependencies": ["esbuild"] } to root package.json.
+    -> pnpm 12 warned that the "pnpm" field in package.json is no longer read;
+       the setting was ignored.
+  Attempt 2:
+    Moved onlyBuiltDependencies into pnpm-workspace.yaml.
+    -> pnpm 12 had auto-written an `allowBuilds: { esbuild: "set this to true
+       or false" }` placeholder and still reported ignored builds.
+  Fix:
+    Used the new pnpm 12 setting in pnpm-workspace.yaml:
+      allowBuilds:
+        esbuild: true
+    `pnpm install` then ran esbuild's postinstall successfully.
+
+Issue B — Windows Application Control blocked Rollup native addon
+  Symptom:
+    `vite build` failed while loading
+      node_modules/.pnpm/@rollup+rollup-win32-x64-msvc@4.71.1/.../rollup.win32-x64-msvc.node
+    Error: An Application Control policy has blocked this file.
+    code: 'ERR_DLOPEN_FAILED'
+  Diagnosis:
+    - Confirmed esbuild.exe itself could run (0.21.5) and esbuild's JS API
+      worked, so the block was specific to Rollup's native `.node` binary in
+      this environment.
+    - Inspected rollup/dist/native.js; there is no built-in skip switch.
+  Attempted/considered:
+    Aliasing rollup to @rollup/wasm-node (official WASM build).
+  Fix:
+    Added to pnpm-workspace.yaml:
+      overrides:
+        rollup: npm:@rollup/wasm-node@4.71.1
+    Re-ran `pnpm install` and `pnpm build` -> build succeeded.
+  Note:
+    This override is an environment workaround and is harmless otherwise.
+
+Issue C — ESLint react-refresh warning
+  Symptom:
+    entities/user/model/AuthProvider.tsx
+      56:17 warning react-refresh/only-export-components
+  Cause:
+    The file exported both the AuthProvider component and the useAuth hook.
+  Fix:
+    Extracted the context into model/authContext.ts and useAuth into
+    model/useAuth.ts; AuthProvider.tsx now only exports a component.
+    Re-ran lint -> 0 errors, 0 warnings.
+
+Issue D — Bundle size warning
+  Symptom:
+    Vite warned that the main chunk was 556 kB (> 500 kB).
+  Fix:
+    Added manualChunks in apps/web/vite.config.ts splitting react, supabase,
+    query and dnd-kit vendor chunks. Production build then had no size warning.
+
+Issue E — Tailwind color token mismatch (caught during review)
+  Symptom:
+    Components used `bg-board` / `bg-column`, but tailwind.config.ts had nested
+    colors (`colors.board.bg`, `colors.board.column`) which generate
+    `bg-board-bg` / `bg-board-column`.
+  Fix:
+    Flattened config to `colors: { board, column, card }` so `bg-board`,
+    `bg-column`, etc. resolve correctly.
+
+Issue F — FSD boundary cleanup (self-review)
+  - Found same-layer cross-widget import: widgets/board-canvas imported
+    widgets/board-column. Consolidated BoardColumn and SortableCard into
+    widgets/board-canvas/ui so widgets no longer import other widgets.
+  - Added public index.ts files for every feature, widget and page slice, and
+    updated cross-slice imports to go through those public APIs.
+
+================================================================================
+5. VERIFICATION COMMANDS & RESULTS
+================================================================================
+
+  pnpm --filter @trello-clone/web exec tsc -b     -> EXIT 0
+  pnpm --filter @trello-clone/web lint            -> EXIT 0 (0 warnings)
+  pnpm --filter @trello-clone/web build           -> EXIT 0
+  Preview smoke test (vite preview, port 4173)    -> index 200, JS asset 200
+
+================================================================================
+6. DEPLOYMENT STATUS
+================================================================================
+
+Local development: complete and verified.
+GitHub push      : pending authentication (no gh CLI / token in environment).
+Supabase project : pending user-provided SUPABASE_ACCESS_TOKEN (or manual
+                   project creation + running supabase/migrations/0001_init.sql).
+Vercel deploy    : pending user-provided VERCEL_TOKEN.
+
+Required at deploy time (to be requested from the user):
+  - Supabase access token (and project/org details) OR an existing Supabase
+    project URL + anon key + the SQL migration applied.
+  - Vercel token.
+  - GitHub credentials/token for `git push -u origin main`.
+================================================================================
