@@ -1,5 +1,5 @@
 ================================================================================
-TRELLO CLONE — PROMPT HISTORY & BUILD LOG
+TRELLO CLONE - PROMPT HISTORY & BUILD LOG
 ================================================================================
 Repository : https://github.com/DharshanSP/trello-clone
 Project dir: apps/web (frontend), supabase/ (database)
@@ -59,6 +59,18 @@ Prompt 5:
 
   -> Implemented the full application (details below).
 
+Prompt 6 (deployment credentials - requested after local development):
+  Per the earlier instruction, requested the Supabase and Vercel credentials
+  only after development was complete and verified. User responses:
+  - Supabase: chose "Use existing project"; provided the project URL and the
+    anon/publishable key, then provided a Supabase personal access token so the
+    migration could be applied automatically.
+  - Supabase region question: answered ap-south-1 (not needed in the end
+    because an existing project was used).
+  - Vercel: provided a Vercel token; validated with `vercel whoami`.
+  All tokens were used only for this deployment and were never written to the
+  repository (no secrets committed or stored in project files).
+
 ================================================================================
 2. FINAL ARCHITECTURE DECISIONS
 ================================================================================
@@ -72,10 +84,10 @@ FSD layers (import rule: shared -> entities -> features -> widgets -> pages -> a
              Spinner), utils (cn, position math, error helper, date format,
              query keys).
   entities : user (auth session provider), board (+ composed board-data query),
-             list, card — models, Supabase API functions, read queries.
+             list, card - models, Supabase API functions, read queries.
   features : auth, board-create, board-edit, list-create, list-edit,
              card-create, card-edit, card-move (DnD + optimistic mutation),
-             card-search-filter — user actions and mutations.
+             card-search-filter - user actions and mutations.
   widgets  : header, boards-grid, board-canvas (DndContext + DragOverlay +
              columns using useDroppable + SortableContext + SortableCard).
   pages    : login, signup, boards, board, not-found.
@@ -131,7 +143,7 @@ Repository layout:
 4. DEBUGGING STEPS
 ================================================================================
 
-Issue A — pnpm ignored esbuild build script
+Issue A - pnpm ignored esbuild build script
   Symptom:
     ERR_PNPM_IGNORED_BUILDS
     Ignored build scripts: esbuild@0.21.5
@@ -152,7 +164,7 @@ Issue A — pnpm ignored esbuild build script
         esbuild: true
     `pnpm install` then ran esbuild's postinstall successfully.
 
-Issue B — Windows Application Control blocked Rollup native addon
+Issue B - Windows Application Control blocked Rollup native addon
   Symptom:
     `vite build` failed while loading
       node_modules/.pnpm/@rollup+rollup-win32-x64-msvc@4.71.1/.../rollup.win32-x64-msvc.node
@@ -173,7 +185,7 @@ Issue B — Windows Application Control blocked Rollup native addon
   Note:
     This override is an environment workaround and is harmless otherwise.
 
-Issue C — ESLint react-refresh warning
+Issue C - ESLint react-refresh warning
   Symptom:
     entities/user/model/AuthProvider.tsx
       56:17 warning react-refresh/only-export-components
@@ -184,14 +196,14 @@ Issue C — ESLint react-refresh warning
     model/useAuth.ts; AuthProvider.tsx now only exports a component.
     Re-ran lint -> 0 errors, 0 warnings.
 
-Issue D — Bundle size warning
+Issue D - Bundle size warning
   Symptom:
     Vite warned that the main chunk was 556 kB (> 500 kB).
   Fix:
     Added manualChunks in apps/web/vite.config.ts splitting react, supabase,
     query and dnd-kit vendor chunks. Production build then had no size warning.
 
-Issue E — Tailwind color token mismatch (caught during review)
+Issue E - Tailwind color token mismatch (caught during review)
   Symptom:
     Components used `bg-board` / `bg-column`, but tailwind.config.ts had nested
     colors (`colors.board.bg`, `colors.board.column`) which generate
@@ -200,35 +212,101 @@ Issue E — Tailwind color token mismatch (caught during review)
     Flattened config to `colors: { board, column, card }` so `bg-board`,
     `bg-column`, etc. resolve correctly.
 
-Issue F — FSD boundary cleanup (self-review)
+Issue F - FSD boundary cleanup (self-review)
   - Found same-layer cross-widget import: widgets/board-canvas imported
     widgets/board-column. Consolidated BoardColumn and SortableCard into
     widgets/board-canvas/ui so widgets no longer import other widgets.
   - Added public index.ts files for every feature, widget and page slice, and
     updated cross-slice imports to go through those public APIs.
 
+Issue G - Supabase Management API returned 413 for the migration SQL
+  Symptom:
+    POST /v1/projects/{ref}/database/query with the full 7.9 KB migration body
+    returned HTTP 413 Payload Too Large.
+  Fix:
+    Split the migration on blank lines into complete statement chunks (35
+    chunks; verified each ends with ';', ignoring comment-only blocks) and
+    applied them sequentially through the same endpoint. All 35 returned 201.
+  Verification:
+    Policy counts via SQL: boards=4, cards=4, lists=4, profiles=3.
+
+Issue H - Vercel env add rejected comma-separated environments
+  Symptom:
+    `vercel env add ... --environment production,preview` failed with
+    "Invalid environment: production preview" because PowerShell split the
+    comma value.
+  Fix:
+    Quoted the argument: --environment 'production,preview'.
+    Both VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY were then added to
+    Production and Preview.
+
+Issue I - Supabase auth defaults were unsuitable for the live demo
+  Finding:
+    GET /config/auth showed site_url=http://localhost:3000, empty
+    uri_allow_list, and mailer_autoconfirm=false.
+  Fix:
+    PATCH /config/auth with:
+      site_url        = https://trello-clone-swart-seven.vercel.app
+      uri_allow_list  = https://trello-clone-swart-seven.vercel.app/**,
+                        http://localhost:5173/**
+      mailer_autoconfirm = true
+    (instant signup for demo; can be re-enabled in the dashboard).
+
+Issue J - Vercel CLI modified .gitignore
+  Symptom:
+    `vercel link` appended `.vercel` and `.env*` to .gitignore; the trailing
+    `.env*` would override the earlier `!**/.env.example` negation.
+  Fix:
+    Reverted the CLI change. The original .gitignore already ignores `.vercel/`
+    and `.env.*` while keeping `.env.example` tracked.
+
 ================================================================================
 5. VERIFICATION COMMANDS & RESULTS
 ================================================================================
 
+Local:
   pnpm --filter @trello-clone/web exec tsc -b     -> EXIT 0
   pnpm --filter @trello-clone/web lint            -> EXIT 0 (0 warnings)
   pnpm --filter @trello-clone/web build           -> EXIT 0
   Preview smoke test (vite preview, port 4173)    -> index 200, JS asset 200
 
+Live deployment checks:
+  GET https://trello-clone-swart-seven.vercel.app/               -> 200
+  GET .../assets/index-*.js                                      -> 200
+  GET .../board/some-test-id (SPA fallback rewrite)              -> 200
+  Live JS bundle contains the Supabase URL and publishable key   -> true
+
+Live Supabase end-to-end smoke test (temporary users, cleaned up after):
+  - signup (autoconfirm) for two test users                      -> pass
+  - profiles row auto-created by trigger                         -> pass
+  - board/list/card create as user A                             -> pass
+  - card position update (drag & drop persistence path)          -> pass
+  - RLS: user B cannot see A's boards / lists / cards            -> pass
+  - RLS: user B cannot insert a list into A's board (403)        -> pass
+  - RLS: user B update of A's card affects 0 rows                -> pass
+  - cascade: deleting board deletes its cards                    -> pass
+  - cleanup: test users deleted from auth.users                  -> pass
+
 ================================================================================
-6. DEPLOYMENT STATUS
+6. DEPLOYMENT STATUS (FINAL)
 ================================================================================
 
-Local development: complete and verified.
-GitHub push      : pending authentication (no gh CLI / token in environment).
-Supabase project : pending user-provided SUPABASE_ACCESS_TOKEN (or manual
-                   project creation + running supabase/migrations/0001_init.sql).
-Vercel deploy    : pending user-provided VERCEL_TOKEN.
+GitHub repository : https://github.com/DharshanSP/trello-clone  (branch: main)
+                    Initial commit pushed: 92641d6
+                    (development complete and verified)
+Supabase project  : https://dqevgrhuusfrpahxewgr.supabase.co (existing project)
+                    - Migration applied via Management API (35 chunks, all 201)
+                    - Tables: profiles, boards, lists, cards; RLS enabled
+                    - Auth config: site_url + redirect allow-list updated;
+                      mailer_autoconfirm = true for instant demo signup
+Vercel project    : dharshansps-projects/trello-clone (linked + GitHub connected)
+  Production URL  : https://trello-clone-swart-seven.vercel.app
+  Env vars        : VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (Production+Preview)
+  Deployment state: READY
 
-Required at deploy time (to be requested from the user):
-  - Supabase access token (and project/org details) OR an existing Supabase
-    project URL + anon key + the SQL migration applied.
-  - Vercel token.
-  - GitHub credentials/token for `git push -u origin main`.
+Secrets handling:
+  - Supabase personal access token and Vercel token were supplied by the user
+    for deployment, used only within the session, and not written to files,
+    git, or documentation.
+  - apps/web/.env is gitignored; no real credentials are committed.
 ================================================================================

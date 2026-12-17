@@ -2,7 +2,7 @@
 
 A simplified Trello clone with boards, lists (columns) and cards (tasks), drag & drop, search & filter, email/password authentication, and PostgreSQL persistence via Supabase. The frontend is structured using **Feature-Sliced Design (FSD)**.
 
-- **Live URL:** _pending deployment — see [Deployment](#deployment)_
+- **Live URL:** <https://trello-clone-swart-seven.vercel.app>
 - **Repository:** <https://github.com/DharshanSP/trello-clone>
 - **Prompt history:** [`PROMPT_HISTORY.txt`](./PROMPT_HISTORY.txt)
 
@@ -194,6 +194,14 @@ The repo is set up for **Vercel** with a root [`vercel.json`](./vercel.json):
 - Build command: `pnpm --filter @trello-clone/web build`
 - Output directory: `apps/web/dist`
 - SPA rewrites are configured so routes like `/board/:id` work on refresh.
+
+> **Reference deployment:** live at <https://trello-clone-swart-seven.vercel.app>
+> (Vercel project `dharshansps-projects/trello-clone`, connected to the GitHub
+> repo). The Supabase migration has been applied, `VITE_SUPABASE_URL` and
+> `VITE_SUPABASE_ANON_KEY` are configured for Production and Preview, and the
+> Supabase Site URL / redirect allow-list point to the live domain. Email
+> confirmation is disabled (`mailer_autoconfirm = true`) for instant demo
+> sign-up — enable it in Supabase Auth settings for production use.
 
 ### Vercel dashboard
 
