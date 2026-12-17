@@ -1,4 +1,4 @@
-# Trello Clone (Simplified) — Feature-Sliced Design
+# Trello Clone 
 
 A simplified Trello clone with boards, lists (columns) and cards (tasks), drag & drop, search & filter, email/password authentication, and PostgreSQL persistence via Supabase. The frontend is structured using **Feature-Sliced Design (FSD)**.
 
